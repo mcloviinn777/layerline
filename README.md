@@ -3,7 +3,7 @@
 </p>
 
 <p align="center"><b>Check, fix, slice and send your 3D models to any printer — all on your own computer.</b><br>
-English · Français · العربية</p>
+English · Français · العربية · <b>Beta v1.0.0-beta.1</b></p>
 
 <p align="center">
   <a href="https://mcloviinn777.github.io/layerline/"><b>▶ Try it online</b></a> ·
@@ -33,13 +33,19 @@ Layerline takes a 3D model from **any 3D program** (Blender, Cinema 4D, 3ds Max,
 
 ## How to use
 
-1. **Download `Layerline.html`** and open it in Chrome or Edge (it needs an internet connection to load its 3D engine).
+1. **Download `Layerline.html`** and open it in Chrome or Edge. It is one file and works **fully offline**.
 2. Drop an STL, OBJ or 3MF file on it — or click **Try the test boat** (a small boat with overhangs, bridges and a hollow chimney — the classic first print to test a new machine).
 3. To send jobs to a printer, add it in **Printers** (the app shows the one setting to turn on for each printer type).
 
 > The online version can check, cut, slice and quote. Browsers don't let a website reach the printers on your Wi-Fi, so use the downloaded file to send jobs.
 
 ![Cutting a model with alignment pegs](assets/screen-cut.png)
+
+## Beta testers wanted
+
+Print the **test boat** or the **first-layer test** on your machine and tell me how it went with the **💬 Feedback** button in the app (it can open a GitHub issue or copy the report so you can send it by message). Photos of your prints are very welcome.
+
+> ⚠️ Beta: watch the first layer of your first print and keep a hand near the power switch. Paste your printer's own start G-code in *Slice › Advanced* if you have one.
 
 ## Privacy
 

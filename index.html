@@ -345,7 +345,7 @@ function workerMain(){
     for(let t=0;t<nt;t++){const a=idx[3*t],c1=idx[3*t+1],c2=idx[3*t+2];
       if(a===c1||c1===c2||a===c2){bad[t]=1;degen++;continue}
       const[nx,ny,nz,l,v]=triInfo(vs,a,c1,c2);vol+=v;
-      if(l<1e-9){bad[t]=1;degen++;continue}
+      if(l<1e-9){degen++;continue}
       N[3*t]=nx/l;N[3*t+1]=ny/l;N[3*t+2]=nz/l;A[t]=l/2;area+=l/2}
     const ec=new Map(),ed=new Map(),key=(a,c)=>a<c?a*nv+c:c*nv+a;
     for(let t=0;t<nt;t++){if(bad[t])continue;for(let e=0;e<3;e++){const a=idx[3*t+e],c=idx[3*t+(e+1)%3],k=key(a,c);
@@ -372,21 +372,30 @@ function workerMain(){
       const r=rnd()*s;let lo=0,hi=nt-1;while(lo<hi){const m=(lo+hi)>>1;if(cum[m]<r)lo=m+1;else hi=m}const t=lo;if(bad[t])continue;
       const dx=-N[3*t]*sg,dy=-N[3*t+1]*sg,dz=-N[3*t+2]*sg;
       const ox=(p[9*t]+p[9*t+3]+p[9*t+6])/3+dx*e0,oy=(p[9*t+1]+p[9*t+4]+p[9*t+7])/3+dy*e0,oz=(p[9*t+2]+p[9*t+5]+p[9*t+8])/3+dz*e0;
-      let best=1e30;
+      let best=1e30,bq=-1;
       for(let q=0;q<nt;q++){if(q===t)continue;const j=9*q;
         const e1x=p[j+3]-p[j],e1y=p[j+4]-p[j+1],e1z=p[j+5]-p[j+2],e2x=p[j+6]-p[j],e2y=p[j+7]-p[j+1],e2z=p[j+8]-p[j+2];
         const px=dy*e2z-dz*e2y,py=dz*e2x-dx*e2z,pz=dx*e2y-dy*e2x,det=e1x*px+e1y*py+e1z*pz;if(det>-1e-12&&det<1e-12)continue;
         const id=1/det,tx=ox-p[j],ty=oy-p[j+1],tz=oz-p[j+2],u=(tx*px+ty*py+tz*pz)*id;if(u<0||u>1)continue;
         const qx=ty*e1z-tz*e1y,qy=tz*e1x-tx*e1z,qz=tx*e1y-ty*e1x,v=(dx*qx+dy*qy+dz*qz)*id;if(v<0||u+v>1)continue;
-        const d=(e2x*qx+e2y*qy+e2z*qz)*id;if(d>e0&&d<best)best=d}
-      if(best<1e30)thin.push(best)}
+        const d=(e2x*qx+e2y*qy+e2z*qz)*id;if(d>e0&&d<best){best=d;bq=q}}
+      if(best<1e30){const fa=Math.abs(N[3*bq]*dx+N[3*bq+1]*dy+N[3*bq+2]*dz);if(fa>0.6)thin.push(best)}}
     return{nt,nv,b,vol:Math.abs(vol),inverted:vol<0,area,degen,boundary,holes:hr.size,nonman,flipped,shells:sr.size,
       overA,overV,baseA,thin:Float32Array.from(thin),over,segs:Float32Array.from(segs)}}
 
   function repair(p,o){
     const b=bbox(p),{idx,vs,nv}=weld(p,epsOf(b));let T=[],removed=0;
     for(let t=0;t<idx.length/3;t++){const a=idx[3*t],c=idx[3*t+1],d=idx[3*t+2];
-      if(o.degen&&(a===c||c===d||a===d||triInfo(vs,a,c,d)[3]<1e-9)){removed++;continue}T.push([a,c,d])}
+      if(o.degen&&(a===c||c===d||a===d)){removed++;continue}T.push([a,c,d])}
+    if(o.degen)for(let pass=0;pass<5;pass++){const key2=(a,c)=>a<c?a*nv+c:c*nv+a,em=new Map();
+      T.forEach((t,i)=>{if(t)for(let e=0;e<3;e++){const k=key2(t[e],t[(e+1)%3]);(em.get(k)||em.set(k,[]).get(k)).push(i)}});
+      const L2=(a,c)=>(vs[3*a]-vs[3*c])**2+(vs[3*a+1]-vs[3*c+1])**2+(vs[3*a+2]-vs[3*c+2])**2,used=new Set();let n=0;
+      for(let i=0;i<T.length;i++){const t=T[i];if(!t||used.has(i)||triInfo(vs,t[0],t[1],t[2])[3]>=1e-9)continue;
+        let e=0,best=-1;for(let k=0;k<3;k++){const l=L2(t[k],t[(k+1)%3]);if(l>best){best=l;e=k}}
+        const a=t[e],c=t[(e+1)%3],b=t[(e+2)%3],nb=(em.get(key2(a,c))||[]).filter(j=>j!==i);
+        if(nb.length!==1||used.has(nb[0])){if(best<1e-18){T[i]=null;removed++}continue}const u=T[nb[0]],d=u.find(v=>v!==a&&v!==c);if(d===undefined)continue;
+        T[i]=[c,b,d];T[nb[0]]=[b,a,d];used.add(i);used.add(nb[0]);n++;removed++}
+      T=T.filter(Boolean);if(!n)break}
     const V=Array.from(vs);let flippedTris=0,filled=0;
     const key=(a,c)=>a<c?a*nv+c:c*nv+a;
     if(o.wind){const em=new Map();
@@ -473,6 +482,7 @@ function workerMain(){
   const parea=l=>{let a=0;for(let i=0,j=l.length-1;i<l.length;j=i++)a+=(l[j][0]-l[i][0])*(l[j][1]+l[i][1]);return a/2};
   function cutPlane(p,o){needE(o.earcutUrl);const ax=o.axis,at=o.value,u=ax===2?0:ax===0?1:2,v=ax===2?1:ax===0?2:0;
     const b=bbox(p),{idx,vs,nv}=weld(p,epsOf(b)),nt=idx.length/3,all=[];for(let t=0;t<nt;t++)all.push(t);
+    {const sn=Math.max(1e-3,Math.hypot(b[3]-b[0],b[4]-b[1],b[5]-b[2])*2e-5);for(let i=0;i<nv;i++)if(Math.abs(vs[3*i+ax]-at)<sn)vs[3*i+ax]=at+sn*1.5}
     const loops=planeLoops(idx,vs,nv,all,ax,at);
     const side=i=>vs[3*i+ax]>=at,P3=(a,c)=>{const za=vs[3*a+ax],zb=vs[3*c+ax],t=(at-za)/(zb-za),r=[0,0,0];for(let k=0;k<3;k++)r[k]=vs[3*a+k]+(vs[3*c+k]-vs[3*a+k])*t;r[ax]=at;return r};
     const V=i=>[vs[3*i],vs[3*i+1],vs[3*i+2]],lo=[],hi=[],put=(arr,a,b2,c)=>arr.push(a[0],a[1],a[2],b2[0],b2[1],b2[2],c[0],c[1],c[2]);
@@ -495,7 +505,7 @@ function workerMain(){
       for(let k=0;k<tri.length;k+=3){const a=to3(pts[tri[k]]),c=to3(pts[tri[k+1]]),d=to3(pts[tri[k+2]]);put(lo,a,c,d);put(hi,a,c,d)}}
     for(const c of pegs)for(const[arr,dir]of[[lo,-1],[hi,1]]){const D=dir*o.depth,cen=[0,0];c.forEach(q=>{cen[0]+=q[0]/c.length;cen[1]+=q[1]/c.length});
       for(let k=0;k<c.length;k++){const q1=c[k],q2=c[(k+1)%c.length];put(arr,to3(q1),to3(q2),to3(q2,D));put(arr,to3(q1),to3(q2,D),to3(q1,D));put(arr,to3(cen,D),to3(q1,D),to3(q2,D))}}
-    const fixW=arr=>{const r=repair(Float32Array.from(arr),{wind:true});return r.pos};
+    const fixW=arr=>repair(repair(Float32Array.from(arr),{degen:true}).pos,{wind:true}).pos;
     return{lo:fixW(lo),hi:fixW(hi),pegs:pegs.length,area:L.reduce((s,x)=>s+(x.d%2?-x.a:x.a),0)}}
 
 
@@ -695,7 +705,7 @@ alertsOff:['🔔 PC alerts: off','🔔 Alertes PC : non','🔔 تنبيهات ا
 drop:['Drop your 3D file here','Déposez votre fichier 3D ici','اسحب ملفك ثلاثي الأبعاد إلى هنا'],
 dropHint:['STL, OBJ or 3MF from Blender, Cinema 4D, 3ds Max, Maya, ZBrush, SketchUp, Fusion… or a .gcode file','STL, OBJ ou 3MF de Blender, Cinema 4D, 3ds Max, Maya, ZBrush, SketchUp, Fusion… ou un fichier .gcode','STL أو OBJ أو 3MF من Blender أو Cinema 4D أو 3ds Max أو Maya أو ZBrush أو SketchUp أو Fusion… أو ملف ‎.gcode'],
 vNone:['Open a model to start','Ouvrez un modèle pour commencer','افتح نموذجًا للبدء'],layerL:['Layer','Couche','الطبقة'],
-open:['Open model','Ouvrir un modèle','فتح نموذج'],demo:['Try a sample','Essayer un exemple','جرّب مثالًا'],
+open:['Open model','Ouvrir un modèle','فتح نموذج'],demo:['Try the test boat','Essayer le bateau test','جرّب قارب الاختبار'],
 showOver:['Overhangs: on','Porte-à-faux : oui','الأجزاء المعلّقة: ظاهرة'],hideOver:['Overhangs: off','Porte-à-faux : non','الأجزاء المعلّقة: مخفية'],
 viewModel:['Show model','Voir le modèle','عرض النموذج'],viewPrev:['Show layers','Voir les couches','عرض الطبقات'],
 tCheck:['Check','Vérifier','الفحص'],tSize:['Size','Taille','الحجم'],tCut:['Cut & hollow','Couper & évider','قصّ وتجويف'],tSlice:['Slice','Trancher','التقطيع'],
@@ -895,7 +905,7 @@ function drawBed(){bedGrp.clear();const[,x,y,z]=bed();
 function size(){const r=cv.parentElement.getBoundingClientRect();ren.setSize(r.width,r.height,false);cam.aspect=r.width/Math.max(r.height,1);cam.updateProjectionMatrix()}
 new ResizeObserver(size).observe(cv.parentElement);
 let raf=true;(function loop(){if(raf)requestAnimationFrame(loop);ctl.update();ren.render(scene,cam)})();
-function frame(){const[,x,y,z]=bed(),d=st.base?Math.max(...dims(),60):Math.max(x,y,z);const R=Math.max(d,Math.min(Math.max(x,y),d*3));
+function frame(){const[,x,y,z]=bed(),d=st.base?Math.max(...dims(),60):Math.max(x,y,z);const R=st.base?Math.max(d*1.5,30):Math.max(x,y,z);
   cam.position.set(R*0.9,-R*1.4,R*1.0);ctl.target.set(0,0,st.base?dims()[2]/2:0);cam.near=R/500;cam.far=R*50;cam.updateProjectionMatrix()}
 
 /* ---------- state & worker ---------- */
@@ -1018,8 +1028,52 @@ $('bOpen').onclick=()=>$('fModel').click();$('fModel').onchange=e=>{loadFile(e.t
 const vw=$('view');['dragenter','dragover'].forEach(x=>vw.addEventListener(x,e=>{e.preventDefault();vw.classList.add('drag')}));
 ['dragleave','drop'].forEach(x=>vw.addEventListener(x,e=>{e.preventDefault();vw.classList.remove('drag')}));
 vw.addEventListener('drop',e=>loadFile(e.dataTransfer.files[0]));
-$('bDemo').onclick=async()=>{let g=new THREE.TorusKnotGeometry(22,7,220,28).toNonIndexed();newModel('sample-knot');
-  const p=new Float32Array(g.attributes.position.array);for(let i=0;i<p.length;i+=3){const y=p[i+1];p[i+1]=-p[i+2];p[i+2]=y}await setBase(p,true,'')};
+// Original test boat, generated from a signed-distance shape + marching tetrahedra (always watertight)
+function makeBoat(h){
+  const cl=(v,a,b)=>Math.max(a,Math.min(b,v));
+  const box=(x,y,z,cx,cy,cz,hx,hy,hz)=>{const qx=Math.abs(x-cx)-hx,qy=Math.abs(y-cy)-hy,qz=Math.abs(z-cz)-hz;return Math.hypot(Math.max(qx,0),Math.max(qy,0),Math.max(qz,0))+Math.min(Math.max(qx,qy,qz),0)};
+  const cyl=(x,y,z,cx,cy,r,z0,z1)=>{const d=Math.hypot(x-cx,y-cy)-r,e=Math.max(z0-z,z-z1);return Math.min(Math.max(d,e),0)+Math.hypot(Math.max(d,0),Math.max(e,0))};
+  const W=x=>x<0?15*Math.sqrt(Math.max(0,1-(Math.max(0,-x-20)/10)**2)):15*Math.sqrt(Math.max(0,1-(x/31)**2));
+  const keel=x=>x>6?((x-6)/24)**2*9:0;
+  function hull(x,y,z,inset,zb){const f=0.62+0.38*cl(z/13,0,1),w0=W(x)*f,sx=(W(x+0.05)-W(x-0.05))/0.1*f,sz=W(x)*0.38/13*(z>0&&z<13?1:0);
+    const side=(Math.abs(y)-w0)/Math.sqrt(1+sx*sx+sz*sz)+inset;
+    return Math.max(side,keel(x)+inset-z+(zb||0),z-13,-31+inset-x,x-31+inset)}
+  function sdf(x,y,z){
+    let d=hull(x,y,z,0);
+    d=Math.max(d,-hull(x,y,z,1.8,4));                         // open deck well, floor at z=4
+    // cabin: hollow box with door, windows; roof overhangs
+    let cab=box(x,y,z,-9,0,17,10.5,8.5,13);cab=Math.max(cab,-box(x,y,z,-9,0,17.5,8.5,6.5,11.5));
+    cab=Math.max(cab,-box(x,y,z,-20,0,12,3,3.2,5.5));               // back door
+    for(const wx of[-13,-4])cab=Math.max(cab,-box(x,y,z,wx,0,21,2.6,12,2.6));   // side windows (bridges)
+    cab=Math.max(cab,-box(x,y,z,2,0,21,3,4.5,2.4));                // front window
+    d=Math.min(d,Math.max(cab,4-z));
+    d=Math.min(d,box(x,y,z,-9,0,30.8,12.5,10.5,0.8));              // roof (overhang)
+    let ch=cyl(x,y,z,-14,0,3.8,30,40);ch=Math.max(ch,-cyl(x,y,z,-14,0,1.9,28,41));d=Math.min(d,ch); // hollow chimney
+    d=Math.min(d,cyl(x,y,z,16,0,1.8,3,9));                         // bollard on the deck
+    d=Math.min(d,cyl(x,y,z,22,0,2.2,6,10.5));                      // bow post
+    return Math.abs(d)<1e-7?1e-7:d}
+  const x0=-33,y0=-18,z0=-1,nx=Math.ceil(66/h)+1,ny=Math.ceil(36/h)+1,nz=Math.ceil(44/h)+1,V=new Float32Array(nx*ny*nz);
+  const id=(i,j,k)=>(k*ny+j)*nx+i;
+  for(let k=0;k<nz;k++)for(let j=0;j<ny;j++)for(let i=0;i<nx;i++)V[id(i,j,k)]=sdf(x0+i*h,y0+j*h,z0+k*h);
+  const out=[],cache=new Map();
+  const P=(a,b)=>{const key=a<b?a*V.length+b:b*V.length+a;let p=cache.get(key);if(p)return p;
+    const ia=a%nx,ja=((a/nx)|0)%ny,ka=(a/(nx*ny))|0,ib=b%nx,jb=((b/nx)|0)%ny,kb=(b/(nx*ny))|0,t=V[a]/(V[a]-V[b]);
+    p=[x0+(ia+(ib-ia)*t)*h,y0+(ja+(jb-ja)*t)*h,z0+(ka+(kb-ka)*t)*h];cache.set(key,p);return p};
+  const gp=v=>[x0+(v%nx)*h,y0+(((v/nx)|0)%ny)*h,z0+((v/(nx*ny))|0)*h];
+  const tri=(a,b,c,vin,vout)=>{const ux=b[0]-a[0],uy=b[1]-a[1],uz=b[2]-a[2],wx=c[0]-a[0],wy=c[1]-a[1],wz=c[2]-a[2],n=[uy*wz-uz*wy,uz*wx-ux*wz,ux*wy-uy*wx];
+    const pi=gp(vin),po=gp(vout),g=[po[0]-pi[0],po[1]-pi[1],po[2]-pi[2]];
+    if(n[0]*g[0]+n[1]*g[1]+n[2]*g[2]<0)out.push(...a,...c,...b);else out.push(...a,...b,...c)};
+  const perms=[[1,2,4],[1,4,2],[2,1,4],[2,4,1],[4,1,2],[4,2,1]];
+  for(let k=0;k<nz-1;k++)for(let j=0;j<ny-1;j++)for(let i=0;i<nx-1;i++){
+    const c=[];for(let b=0;b<8;b++)c.push(id(i+(b&1),j+((b>>1)&1),k+((b>>2)&1)));
+    let any=0,all=1;for(const v of c){const s=V[v]<0;any|=s;all&=s}if(!any||all)continue;
+    for(const[a,b]of perms){const T=[c[0],c[a],c[a|b],c[7]],ins=T.filter(v=>V[v]<0),outs=T.filter(v=>V[v]>=0);
+      if(ins.length===1)tri(P(ins[0],outs[0]),P(ins[0],outs[1]),P(ins[0],outs[2]),ins[0],outs[0]);
+      else if(ins.length===3)tri(P(outs[0],ins[0]),P(outs[0],ins[1]),P(outs[0],ins[2]),ins[0],outs[0]);
+      else if(ins.length===2){const p1=P(ins[0],outs[0]),p2=P(ins[0],outs[1]),p3=P(ins[1],outs[1]),p4=P(ins[1],outs[0]);tri(p1,p2,p3,ins[0],outs[0]);tri(p1,p3,p4,ins[0],outs[0])}}}
+  return new Float32Array(out)}
+$('bDemo').onclick=async()=>{newModel('layerline-test-boat');busy('bCheck');await new Promise(r=>setTimeout(r,30));
+  const raw=makeBoat(0.9);st.base=new Float32Array(3);const p=(await run('repair',{degen:true},raw)).pos;await setBase(p,true,'')};
 $('bOver').onclick=()=>{showOver=!showOver;$('bOver').textContent=t(showOver?'showOver':'hideOver');if(st.r)buildMesh()};
 
 /* ---------- fixes ---------- */

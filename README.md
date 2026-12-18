@@ -34,7 +34,7 @@ Layerline takes a 3D model from **any 3D program** (Blender, Cinema 4D, 3ds Max,
 ## How to use
 
 1. **Download `Layerline.html`** and open it in Chrome or Edge (it needs an internet connection to load its 3D engine).
-2. Drop an STL, OBJ or 3MF file on it — or click **Try a sample**.
+2. Drop an STL, OBJ or 3MF file on it — or click **Try the test boat** (a small boat with overhangs, bridges and a hollow chimney — the classic first print to test a new machine).
 3. To send jobs to a printer, add it in **Printers** (the app shows the one setting to turn on for each printer type).
 
 > The online version can check, cut, slice and quote. Browsers don't let a website reach the printers on your Wi-Fi, so use the downloaded file to send jobs.

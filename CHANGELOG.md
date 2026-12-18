@@ -1,5 +1,10 @@
 # Changelog
 
+## 1.0.0-beta.2 — 2026-12-18
+
+- New: plugins for **Blender** (tested on 5.0), **Cinema 4D**, **Maya**, **3ds Max** and **Fusion 360**. Check your model inside your 3D program, then open it in Layerline with one click, in the right units.
+- Removed the price and client quote parts, to keep Layerline focused on printing.
+
 ## 1.0.0-beta.1 — 2026-12-18
 First public beta.
 
@@ -10,7 +15,7 @@ First public beta.
 - Automatic pause when the spool is too short.
 - Cut big models with alignment pegs (adjustable fit), hollow models for resin with drain holes.
 - Test boat and first-layer test prints.
-- Material, time and price (with electricity and failed-print allowance), client quotes.
+- Material and print time.
 - Printer dashboard for OctoPrint, Klipper/Moonraker, PrusaLink and Duet with alerts on the PC.
 - Spool tracking with humidity-based drying reminders.
 - Feedback button, data backup and restore.
